@@ -175,7 +175,7 @@ class Api:
     def open_downloads(self) -> bool:
         try:
             DOWNLOADS.mkdir(parents=True, exist_ok=True)
-            open_in_explorer(DOWNLOADS)
+            open_in_explorer(DOWNLOADS, owner=self._window_handle)
             return True
         except OSError:
             return False

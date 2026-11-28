@@ -350,9 +350,13 @@ bindTheme(async value => {
 
 $("copy-url").onclick = () => copy(lanUrl);
 $("downloads").onclick = async () => {
+  const button = $("downloads");
+  button.disabled = true;
   try {
     if (await native().open_downloads()) return;
-  } catch {}
+  } catch {} finally {
+    button.disabled = false;
+  }
   feedback("folderError");
 };
 $("pick").onclick = async () => {
