@@ -1,0 +1,5 @@
+aiohttp==3.14.5
+psutil==7.2.2
+pyperclip==1.11.0
+pywebview==6.2.1
+qrcode==8.2

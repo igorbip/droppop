@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drop</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg:#f4f6f8; --panel:#ffffff; --panel-2:#f0f2f5; --line:#dce1e8;
+    --fg:#161a20; --muted:#556071; --accent:#2563eb; --accent-fg:#ffffff;
+    --danger:#b42318;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg:#000; --panel:#0c0c0e; --panel-2:#18181c; --line:#303035;
+    --fg:#f3f4f6; --muted:#a5a5ae; --accent:#8bb4ff; --accent-fg:#091120;
+    --danger:#ff9292;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background:var(--bg); color:var(--fg); font:16px/1.45 system-ui,-apple-system,sans-serif;
+         max-width:640px; margin:0 auto; padding:12px 12px 60px; }
+  h1 { font-size:18px; color:var(--fg); }
+  textarea { width:100%; min-height:88px; background:var(--panel); color:var(--fg);
+             border:1px solid var(--line); border-radius:10px; padding:10px; font:inherit; resize:vertical; }
+  .row { display:flex; gap:8px; margin:8px 0 18px; }
+  button { flex:1; padding:13px; font:600 16px system-ui; border:0; border-radius:10px;
+                 background:var(--accent); color:var(--accent-fg); cursor:pointer; text-align:center; }
+  button.alt { background:var(--panel-2); color:var(--fg); flex:0 0 auto; padding:13px 18px; }
+  .item { background:var(--panel); border:1px solid var(--line); border-radius:12px;
+          padding:12px; margin-bottom:10px; overflow-wrap:anywhere; }
+  .meta { font-size:12px; color:var(--muted); margin-bottom:6px; }
+  .text { white-space:pre-wrap; margin-bottom:10px; }
+  .copy { width:100%; padding:12px; }
+  a.file { display:block; padding:12px; background:var(--panel-2); color:var(--accent);
+           border-radius:10px; text-decoration:none; font-weight:600; }
+  #status { position:fixed; bottom:0; left:0; right:0; text-align:center; font-size:12px;
+            padding:6px; color:var(--muted); background:var(--bg);
+            background:color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter:blur(4px); }
+  input[type=file] { display:none; }
+  .fileRow { display:flex; gap:8px; align-items:stretch; }
+  .fileActions { flex:1; min-width:0; }
+  a.photoLink { display:block; margin-top:7px; padding:10px 12px; border-radius:10px;
+                border:1px solid var(--line); color:var(--fg); font-weight:600; text-decoration:none; }
+  a.photoLink:hover { border-color:var(--accent); }
+  .pick { flex:0 0 44px; display:flex; align-items:center; justify-content:center;
+          background:var(--panel-2); border-radius:10px; }
+  .pick input { width:22px; height:22px; accent-color:var(--accent); }
+  .item.sel { border-color:var(--accent); }
+  #bulk { position:sticky; top:0; z-index:5; background:var(--bg); padding:8px 0; margin-bottom:8px;
+          display:none; gap:8px; align-items:center; }
+  #bulk.on { display:flex; }
+  #bulk label { flex:0 0 auto; display:flex; gap:6px; align-items:center; font-size:14px;
+                color:var(--muted); padding:0 4px; }
+  #bulk label input { width:20px; height:20px; accent-color:var(--accent); }
+  #bulk button { padding:11px 8px; font-size:15px; }
+  #bulk button:disabled { opacity:.4; }
+  body.drag { outline:3px dashed var(--accent); outline-offset:-8px; }
+  header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+           gap:8px; margin-bottom:14px; }
+  .preferences { display:flex; align-items:center; gap:8px; }
+  .theme-label { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); }
+  select { color:var(--fg); background:var(--panel); border:1px solid var(--line); border-radius:8px;
+           padding:6px 8px; font:600 14px system-ui; }
+  button:disabled { opacity:.5; }
+  .empty { padding:14px 0; color:var(--muted); }
+  #transfers { padding:0 0 12px; margin:0; list-style:none; }
+  #transfers li { display:flex; justify-content:space-between; gap:8px; padding:3px 1px; font-size:13px; }
+  #transfers li > :first-child { overflow-wrap:anywhere; }
+  [data-state="failed"], [data-state="tooLarge"], [data-state="diskFull"] { color:var(--danger); }
+  #dropmask { display:none; }
+  body.drag #dropmask { position:fixed; inset:0; z-index:10; display:grid; place-items:center;
+                        font:600 20px system-ui; color:var(--accent); background:var(--bg);
+                        background:color-mix(in srgb, var(--bg) 85%, transparent); pointer-events:none; }
+  .photoDialog { width:min(640px, calc(100% - 24px)); margin:auto; padding:14px;
+                 max-height:calc(100% - 24px); overflow:auto; border:1px solid var(--line);
+                 border-radius:14px; background:var(--panel); color:var(--fg); }
+  .photoDialog::backdrop { background:#0009; }
+  .photoDialog header { flex-wrap:nowrap; margin-bottom:8px; }
+  .photoDialog h2 { font-size:16px; overflow-wrap:anywhere; }
+  .photoDialog header button { padding:8px 12px; font-size:14px; }
+  .photoDialog p { margin-bottom:10px; color:var(--muted); font-size:14px; }
+  .photoDialog img { display:block; max-width:100%; max-height:65vh; margin:auto;
+                     object-fit:contain; -webkit-touch-callout:default; }
+  .photoDialog [hidden] { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Drop</h1>
+  <div class="preferences">
+    <label class="theme-label">
+      <span data-label="theme">Theme</span>
+      <select id="theme">
+        <option value="light" data-label="themeLight">Light</option>
+        <option value="dark" data-label="themeDark">Black</option>
+      </select>
+    </label>
+    <select id="language" data-aria-label="language">
+      <option value="en" lang="en">EN</option>
+      <option value="ru" lang="ru">RU</option>
+    </select>
+  </div>
+</header>
+<div id="dropmask" data-label="drop"></div>
+<textarea id="ta" data-placeholder="textForPc" data-aria-label="textForPc"></textarea>
+<div class="row">
+  <button id="send" data-label="send"></button>
+  <button class="alt" id="pick" data-label="choose"></button>
+  <input type="file" id="file" multiple>
+</div>
+<ul id="transfers" hidden></ul>
+<div id="bulk">
+  <label><input type="checkbox" id="all"> <span data-label="selectAll"></span></label>
+  <button class="alt" id="zip"></button>
+</div>
+<div id="feed"></div>
+<div id="status" role="status"></div>
+<dialog class="photoDialog" id="photo-dialog" aria-labelledby="photo-title">
+  <header>
+    <h2 id="photo-title"></h2>
+    <button type="button" class="alt" id="photo-close" data-label="closePhoto" autofocus></button>
+  </header>
+  <p id="photo-hint" data-label="photoHint" hidden></p>
+  <p id="photo-status" role="status"></p>
+  <img id="photo-image" alt="" hidden>
+  <a class="file" id="photo-download" data-label="downloadFile" download hidden></a>
+</dialog>
+<script src="/assets/ui.js"></script>
+<script>
+"use strict";
+
+const phoneToken = "{{TOKEN}}";
+const api = path => path + (path.includes("?") ? "&" : "?") + "t=" + phoneToken;
+const feed = $("feed");
+const items = new Map();
+const selected = new Set();
+let connection = "loading";
+
+function feedback(key) {
+  $("status").textContent = t(key);
+  clearTimeout(feedback.timer);
+  feedback.timer = setTimeout(showConnection, 2800);
+}
+
+function showConnection() {
+  $("status").textContent = t(connection);
+}
+
+function openPhoto(item, imageUrl) {
+  const dialog = $("photo-dialog");
+  const image = $("photo-image");
+  const hint = $("photo-hint");
+  const status = $("photo-status");
+  const download = $("photo-download");
+  $("photo-title").textContent = item.name;
+  image.alt = item.name;
+  image.hidden = hint.hidden = download.hidden = true;
+  status.hidden = false;
+  status.textContent = t("photoLoading");
+  download.href = api("/dl/" + item.id);
+  image.onload = () => {
+    image.hidden = hint.hidden = false;
+    status.hidden = true;
+  };
+  image.onerror = () => {
+    status.textContent = t("photoError");
+    download.hidden = false;
+  };
+  dialog.showModal();
+  image.src = imageUrl;
+}
+
+$("photo-close").onclick = () => $("photo-dialog").close();
+$("photo-dialog").addEventListener("close", () => {
+  if ($("photo-dialog").open) return;
+  const image = $("photo-image");
+  image.onload = image.onerror = null;
+  image.removeAttribute("src");
+});
+
+function card(item) {
+  const node = document.createElement("article");
+  node.className = "item";
+  node.dataset.id = item.id;
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  meta.textContent = describe(item);
+  node.append(meta);
+  if (item.kind === "text") {
+    const value = document.createElement("div");
+    value.className = "text";
+    value.textContent = item.text;
+    const copy = document.createElement("button");
+    copy.className = "copy";
+    copy.textContent = t("copy");
+    copy.onclick = async () => {
+      const ok = await copyText(item.text);
+      feedback(ok ? "copied" : "copyError");
+    };
+    node.append(value, copy);
+  } else {
+    const row = document.createElement("div");
+    row.className = "fileRow";
+    const label = document.createElement("label");
+    label.className = "pick";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.setAttribute("aria-label", t("fileSelect", {name: item.name}));
+    checkbox.checked = selected.has(item.id);
+    node.classList.toggle("sel", checkbox.checked);
+    checkbox.onchange = () => {
+      if (checkbox.checked) selected.add(item.id);
+      else selected.delete(item.id);
+      node.classList.toggle("sel", checkbox.checked);
+      syncBulk();
+    };
+    label.append(checkbox);
+    const link = document.createElement("a");
+    link.className = "file";
+    link.href = api("/dl/" + item.id);
+    link.download = "";
+    link.textContent = t("download", {name: item.name}) + " · " + fmtSize(item.size);
+    const actions = document.createElement("div");
+    actions.className = "fileActions";
+    actions.append(link);
+    if (item.preview) {
+      const preview = document.createElement("a");
+      preview.className = "photoLink";
+      preview.href = api("/image/" + item.id);
+      preview.textContent = t("openPhoto");
+      preview.onclick = event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+            typeof $("photo-dialog").showModal !== "function") return;
+        event.preventDefault();
+        openPhoto(item, preview.href);
+      };
+      actions.append(preview);
+    }
+    row.append(label, actions);
+    node.append(row);
+  }
+  return node;
+}
+
+function fileItems() {
+  return Array.from(items.values()).filter(item => item.kind === "file");
+}
+
+function targets(files) {
+  return selected.size ? files.filter(item => selected.has(item.id)) : files;
+}
+
+function syncBulk() {
+  const files = fileItems();
+  for (const id of selected) if (!items.has(id)) selected.delete(id);
+  $("bulk").classList.toggle("on", files.length > 1);
+  $("all").checked = files.length > 0 && selected.size === files.length;
+  $("all").indeterminate = selected.size > 0 && selected.size < files.length;
+  $("zip").textContent = t("zip", {count: targets(files).length});
+}
+
+function showEmpty() {
+  const hint = document.createElement("p");
+  hint.className = "empty";
+  hint.textContent = t("empty");
+  feed.replaceChildren(hint);
+}
+
+function renderFeed() {
+  if (items.size) feed.replaceChildren(...Array.from(items.values(), card).reverse());
+  else showEmpty();
+  syncBulk();
+}
+
+function resetFeed(list) {
+  items.clear();
+  list.reverse().forEach(item => items.set(item.id, item));
+  renderFeed();
+}
+
+function changeFeed(event) {
+  if (event.op === "add" && !items.has(event.item.id)) {
+    if (!items.size) feed.replaceChildren();
+    items.set(event.item.id, event.item);
+    feed.prepend(card(event.item));
+  } else if (event.op === "remove") {
+    items.delete(event.id);
+    feed.querySelector('[data-id="' + event.id + '"]')?.remove();
+    if (!items.size) showEmpty();
+  }
+  syncBulk();
+}
+
+$("all").onchange = () => {
+  selected.clear();
+  if ($("all").checked) fileItems().forEach(item => selected.add(item.id));
+  renderFeed();
+};
+$("zip").onclick = () => {
+  const ids = targets(fileItems()).map(item => item.id).join(",");
+  if (ids) location.href = api("/api/zip?ids=" + ids);
+};
+
+function translate(value) {
+  setLanguage(value);
+  renderFeed();
+  translateTransfers();
+  showConnection();
+}
+
+let preferredLanguage = browserLanguage;
+try { preferredLanguage = localStorage.getItem("drop-language") || browserLanguage; } catch {}
+translate(preferredLanguage);
+
+$("language").onchange = () => {
+  translate($("language").value);
+  try { localStorage.setItem("drop-language", language); } catch {}
+};
+bindTheme(value => {
+  try { localStorage.setItem("drop-theme", value); } catch {}
+});
+try { setTheme(localStorage.getItem("drop-theme")); } catch {}
+$("pick").onclick = () => $("file").click();
+$("file").onchange = event => {
+  uploadFiles(api, [...event.target.files]);
+  event.target.value = "";
+};
+bindComposer(api);
+bindDrop(files => uploadFiles(api, files));
+connectFeed(api, resetFeed, changeFeed, key => {
+  connection = key;
+  clearTimeout(feedback.timer);
+  showConnection();
+});
+</script>
+</body>
+</html>

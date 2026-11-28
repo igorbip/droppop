@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drop</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg:#f4f6f8; --panel:#ffffff; --panel-2:#f0f2f5; --line:#dce1e8;
+    --fg:#161a20; --muted:#556071; --accent:#2563eb; --accent-fg:#ffffff;
+    --danger:#b42318; --radius:14px;
+
+    --ui:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+    --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg:#000; --panel:#0c0c0e; --panel-2:#18181c; --line:#303035;
+    --fg:#f3f4f6; --muted:#a5a5ae; --accent:#8bb4ff; --accent-fg:#091120;
+    --danger:#ff9292;
+  }
+  * { box-sizing:border-box; margin:0; }
+  html, body { height:100%; }
+  body {
+    background:var(--bg); color:var(--fg);
+    font:14px/1.5 var(--ui);
+    display:grid; grid-template-columns:340px 1fr; gap:16px; padding:16px;
+    overflow:hidden; user-select:none;
+  }
+  @media (max-width:820px) { body { grid-template-columns:1fr; grid-template-rows:auto 1fr; overflow:auto; } }
+
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); }
+
+
+  aside { display:flex; flex-direction:column; gap:12px; min-height:0; }
+  .brand { display:flex; align-items:center; justify-content:space-between; font-weight:650; font-size:19px; }
+  .qrwrap { padding:14px; display:flex; flex-direction:column; align-items:center; gap:12px; }
+  .qr { width:100%; max-width:236px; aspect-ratio:1; background:#fff; border-radius:12px;
+        padding:10px; color:#000; display:flex; align-items:center; justify-content:center; }
+  .qr svg { width:100%; height:100%; display:block; }
+  .url { width:100%; font:12px/1.4 var(--mono);
+         color:var(--muted); word-break:break-all; text-align:center; user-select:text; }
+  .hint { font-size:12px; color:var(--muted); text-align:center; }
+
+  button.act {
+    padding:9px 12px; font:600 13px var(--ui); border-radius:10px; cursor:pointer;
+    border:1px solid var(--line); background:var(--panel-2); color:var(--fg);
+  }
+  button.act:hover { border-color:color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  button.act.primary { background:var(--accent); color:var(--accent-fg); border-color:transparent; }
+  button.act.primary:hover { filter:brightness(1.07); }
+  button.act:disabled { opacity:.5; cursor:default; filter:none; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+
+
+  main { display:flex; flex-direction:column; gap:12px; min-height:0; }
+  .composer { padding:12px; display:flex; flex-direction:column; gap:10px; }
+  textarea {
+    width:100%; min-height:76px; max-height:180px; resize:vertical; padding:10px 12px;
+    font:14px/1.5 var(--ui); color:var(--fg); background:var(--panel-2);
+    border:1px solid var(--line); border-radius:11px; user-select:text;
+  }
+  textarea:focus { outline:2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset:-1px; }
+
+  .feed { flex:1; min-height:0; overflow:auto; padding:6px; display:flex; flex-direction:column; gap:6px; }
+  .feed::-webkit-scrollbar { width:10px; }
+  .feed::-webkit-scrollbar-thumb { background:var(--line); border-radius:99px; border:3px solid var(--panel); }
+  .empty { margin:auto; padding:28px; text-align:center; color:var(--muted); font-size:13px; }
+
+  .item { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:10px; align-items:start;
+          padding:10px; border-radius:11px; }
+  .item:hover { background:var(--panel-2); }
+  .item .body { min-width:0; }
+  .item .meta { font-size:11.5px; color:var(--muted); margin-bottom:2px; }
+  .item .text { white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; }
+  .item .name { font-weight:600; overflow-wrap:anywhere; }
+  .tools { display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end; }
+  .tools button { padding:6px 8px; font:600 12px var(--ui); border:1px solid var(--line);
+                  border-radius:8px; background:transparent; color:var(--fg); cursor:pointer; }
+  .tools button:hover { background:var(--panel); border-color:var(--line); color:var(--fg); }
+
+
+  .dropmask { position:fixed; inset:0; display:none; place-items:center; z-index:20;
+              background:color-mix(in srgb, var(--bg) 82%, transparent);
+              border:3px dashed var(--accent); border-radius:12px;
+              font:600 17px var(--ui); color:var(--accent); pointer-events:none; }
+  body.drag .dropmask { display:grid; }
+  #toast { position:fixed; left:50%; bottom:18px; transform:translate(-50%,26px); z-index:30;
+           padding:9px 16px; border-radius:99px; font-size:13px; opacity:0; pointer-events:none;
+           background:var(--panel); border:1px solid var(--line); box-shadow:0 8px 24px #0004;
+           transition:opacity .18s, transform .18s; }
+  #toast.show { opacity:1; transform:translate(-50%,0); }
+  select { color:var(--fg); background:var(--panel); border:1px solid var(--line);
+           border-radius:8px; padding:5px 7px; font:600 13px var(--ui); }
+  .preferences { display:flex; align-items:center; gap:8px; }
+  .theme-label { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); }
+  .qr.empty { display:none; }
+  .qrwrap #mode { color:var(--fg); font-size:14px; font-weight:650; }
+  #transfers { padding:0; margin:0; list-style:none; max-height:132px; overflow:auto; }
+  #transfers li { display:flex; justify-content:space-between; gap:8px; padding:3px 1px; font-size:12px; }
+  #transfers li > :first-child { overflow-wrap:anywhere; }
+  [data-state="failed"], [data-state="tooLarge"], [data-state="diskFull"] { color:var(--danger); }
+</style>
+</head>
+<body>
+<div class="dropmask" data-label="drop"></div>
+<div id="toast" role="status"></div>
+<aside>
+  <header class="brand">
+    <span>Drop</span>
+    <div class="preferences">
+      <label class="theme-label">
+        <span data-label="theme">Theme</span>
+        <select id="theme" disabled>
+          <option value="light" data-label="themeLight">Light</option>
+          <option value="dark" data-label="themeDark">Black</option>
+        </select>
+      </label>
+      <select id="language" data-aria-label="language">
+        <option value="en" lang="en">EN</option>
+        <option value="ru" lang="ru">RU</option>
+      </select>
+    </div>
+  </header>
+  <div class="panel qrwrap">
+    <div class="hint" id="mode" role="status" data-label="loading"></div>
+    <div class="qr empty" id="qr" role="img" data-aria-label="qr"></div>
+    <div class="url" id="url"></div>
+    <button class="act" id="copy-url" data-label="copyLink" disabled></button>
+    <div class="hint" id="hint" data-label="sameNetwork"></div>
+  </div>
+  <button class="act" id="downloads" data-label="downloads" disabled></button>
+</aside>
+<main>
+  <div class="panel composer">
+    <textarea id="ta" autofocus data-placeholder="textForPhone" data-aria-label="textForPhone"></textarea>
+    <div class="row">
+      <button class="act primary" id="send" data-label="send"></button>
+      <button class="act" id="pick" data-label="choose" disabled></button>
+    </div>
+    <ul id="transfers" hidden></ul>
+  </div>
+  <div class="panel feed" id="feed"></div>
+</main>
+<script src="/assets/ui.js"></script>
+<script>
+"use strict";
+
+const deskToken = "{{DESK}}";
+const api = path => path + (path.includes("?") ? "&" : "?") + "d=" + deskToken;
+const native = () => window.pywebview?.api;
+const items = new Map();
+const feed = $("feed");
+let lanUrl = "";
+let loaded = false;
+
+function feedback(key) {
+  const toast = $("toast");
+  toast.textContent = t(key);
+  toast.classList.add("show");
+  clearTimeout(feedback.timer);
+  feedback.timer = setTimeout(() => toast.classList.remove("show"), 2800);
+}
+
+function updateNetworkLabel() {
+  $("mode").textContent = t(!loaded ? "loading" : lanUrl ? "scan" : "noNetwork");
+  $("hint").textContent = t(loaded && !lanUrl ? "networkHelp" : "sameNetwork");
+}
+
+async function loadNetwork() {
+  try {
+    const response = await fetch(api("/api/state"));
+    if (!response.ok) throw new Error(response.status);
+    const {lan_url: url} = await response.json();
+    if (url) {
+      const qr = await fetch(api("/api/qr.svg"));
+      if (!qr.ok) throw new Error(qr.status);
+      const svg = new DOMParser().parseFromString(await qr.text(), "image/svg+xml").documentElement;
+      if (svg.localName !== "svg") throw new Error("Invalid QR");
+      $("qr").replaceChildren(svg);
+      $("qr").classList.remove("empty");
+      $("url").textContent = url;
+      $("copy-url").disabled = false;
+      lanUrl = url;
+    }
+  } catch {
+    lanUrl = "";
+  } finally {
+    loaded = true;
+    updateNetworkLabel();
+  }
+}
+
+async function copy(value) {
+  const ok = await copyText(value, text => native()?.copy(text));
+  feedback(ok ? "copied" : "copyError");
+}
+
+function makeButton(key, action) {
+  const button = document.createElement("button");
+  button.textContent = t(key);
+  button.onclick = action;
+  return button;
+}
+
+function card(item) {
+  const node = document.createElement("div");
+  node.className = "item";
+  node.dataset.id = item.id;
+  const body = document.createElement("div");
+  body.className = "body";
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  meta.textContent = describe(item) + (item.kind === "file" ? " · " + fmtSize(item.size) : "");
+  const content = document.createElement("div");
+  content.className = item.kind === "text" ? "text" : "name";
+  content.textContent = item.kind === "text" ? item.text : item.name;
+  body.append(meta, content);
+
+  const tools = document.createElement("div");
+  tools.className = "tools";
+  if (item.kind === "text") {
+    tools.append(makeButton("copy", () => copy(item.text)));
+  } else {
+    tools.append(makeButton("showFile", async () => {
+      try {
+        if (await native()?.reveal_item(item.id)) return;
+      } catch {}
+      feedback("folderError");
+    }));
+  }
+  tools.append(makeButton("remove", async () => {
+    try {
+      const response = await fetch(api("/api/remove"), {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({id: item.id}),
+      });
+      if (response.ok) return;
+    } catch {}
+    feedback("removeError");
+  }));
+  node.append(body, tools);
+  return node;
+}
+
+function showEmpty() {
+  const hint = document.createElement("p");
+  hint.className = "empty";
+  hint.textContent = t("empty");
+  feed.replaceChildren(hint);
+}
+
+function renderFeed() {
+  if (items.size) feed.replaceChildren(...Array.from(items.values(), card).reverse());
+  else showEmpty();
+}
+
+function resetFeed(list) {
+  items.clear();
+  list.reverse().forEach(item => items.set(item.id, item));
+  renderFeed();
+}
+
+function changeFeed(event) {
+  if (event.op === "add" && !items.has(event.item.id)) {
+    if (!items.size) feed.replaceChildren();
+    items.set(event.item.id, event.item);
+    feed.prepend(card(event.item));
+  } else if (event.op === "remove") {
+    items.delete(event.id);
+    feed.querySelector('[data-id="' + event.id + '"]')?.remove();
+    if (!items.size) showEmpty();
+  }
+}
+
+async function addPaths(paths, tasks) {
+  try {
+    const response = await fetch(api("/api/add-files"), {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({paths}),
+    });
+    if (!response.ok) throw new Error(response.status);
+    const {results} = await response.json();
+    tasks.forEach((task, index) => transferStatus(task, results[index]?.item ? "complete" : "failed"));
+  } catch {
+    tasks.forEach(task => transferStatus(task, "failed"));
+  }
+}
+
+function translate(value) {
+  setLanguage(value);
+  renderFeed();
+  updateNetworkLabel();
+  translateTransfers();
+}
+
+async function initNative() {
+  try {
+    const settings = await native().get_settings();
+    translate(settings.language);
+    setTheme(settings.theme);
+    $("theme").disabled = false;
+    $("downloads").disabled = false;
+    $("pick").disabled = false;
+  } catch {
+    feedback("preferenceError");
+  }
+}
+
+$("language").onchange = async () => {
+  const value = $("language").value;
+  translate(value);
+  try {
+    if (await native()?.set_preference("language", value)) return;
+  } catch {}
+  feedback("preferenceError");
+};
+
+bindTheme(async value => {
+  const control = $("theme");
+  control.disabled = true;
+  try {
+    if (!await native().set_preference("theme", value)) throw new Error();
+  } catch {
+    feedback("preferenceError");
+  } finally {
+    control.disabled = false;
+  }
+});
+
+$("copy-url").onclick = () => copy(lanUrl);
+$("downloads").onclick = async () => {
+  try {
+    if (await native().open_downloads()) return;
+  } catch {}
+  feedback("folderError");
+};
+$("pick").onclick = async () => {
+  try {
+    const paths = await native().pick_files();
+    if (paths.length) {
+      const tasks = transferRows(paths.map(path => path.split(/[\\/]/).pop()));
+      await addPaths(paths, tasks);
+    }
+  } catch {
+    feedback("pickerError");
+  }
+};
+
+document.addEventListener("paste", event => {
+  const files = [...(event.clipboardData?.files || [])];
+  if (files.length) {
+    event.preventDefault();
+    uploadFiles(api, files);
+  } else if (event.target !== $("ta") && !window.getSelection()?.toString()) {
+    const text = event.clipboardData?.getData("text");
+    if (text) {
+      event.preventDefault();
+      const field = $("ta");
+      field.focus();
+      field.setRangeText(text, field.selectionStart, field.selectionEnd, "end");
+    }
+  }
+});
+
+translate(browserLanguage);
+if (native()) initNative();
+else window.addEventListener("pywebviewready", initNative, {once: true});
+bindComposer(api);
+bindDrop(files => uploadFiles(api, files));
+loadNetwork();
+connectFeed(api, resetFeed, changeFeed, key => {
+  if (key === "reconnecting") feedback(key);
+});
+</script>
+</body>
+</html>
