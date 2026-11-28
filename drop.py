@@ -15,8 +15,9 @@ from textual.widgets import Input, Label, ListItem, ListView, Static
 from board import Board, Item
 from netutil import pick_lan_ip, qr_unicode
 from server import start_server
+from winfiles import download_directory
 
-DOWNLOADS = os.path.join(os.path.expanduser("~"), "Downloads", "Drop")
+DOWNLOADS = os.fspath(download_directory())
 
 
 def fmt_size(n: int) -> str:

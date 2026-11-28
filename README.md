@@ -7,7 +7,7 @@ Share text and files between a Windows PC and a phone over your local Wi-Fi.
 ## Get started
 
 1. Download **Drop.exe** and double-click it. It runs as a single file.
-2. Connect your iPhone or Android phone to the same Wi-Fi as your PC, then scan the QR code in Drop.
+2. Connect your iPhone or Android phone to the same Wi-Fi as your PC, then scan the QR code in Drop. If Windows provides the Wi-Fi name, Drop shows it above the QR code.
 3. Send text or choose files from either device. On Windows you can also drag files into the window.
 
 Drop opens in the phone’s browser. If Windows Firewall asks for access, allow Drop on private networks.
@@ -17,7 +17,7 @@ Drop opens in the phone’s browser. If Windows Firewall asks for access, allow 
 ## Text, files, and photos
 
 - Select part of a message or tap **Copy** to copy the whole message.
-- Files you receive on Windows go to **Downloads/Drop**. On your phone, tap a file to download it or choose **Download ZIP** for a batch.
+- Files you receive on Windows go to **Drop** inside your Windows **Downloads** folder. Use **Downloads folder** to open it in File Explorer. On your phone, tap a file to download it or choose **Download ZIP** for a batch.
 - On an iPhone, tap **Open photo**, hold the image, and choose **Save to Photos** from Safari’s menu.
 - Use **Theme** to switch between Light and Black. Use **EN / RU** to change the language.
 

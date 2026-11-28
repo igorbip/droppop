@@ -10,19 +10,20 @@ import locale
 import os
 from pathlib import Path
 import secrets
-import subprocess
 import tempfile
 import threading
+from urllib.parse import urlsplit
 
 import pyperclip
 import webview
 
 from board import Board
-from netutil import pick_lan_ip
+from netutil import connected_wifi_name, pick_lan_ip
 from server import start_server
+from winfiles import download_directory, open_in_explorer
 
 HERE = Path(__file__).resolve().parent
-DOWNLOADS = Path.home() / "Downloads" / "Drop"
+DOWNLOADS = download_directory()
 THEMES = ("light", "dark")
 SETTINGS = Path(os.getenv("LOCALAPPDATA") or Path.home()) / "Drop" / "settings.json"
 
@@ -160,6 +161,10 @@ class Api:
         with self.drop._settings_lock:
             return self.drop.settings.copy()
 
+    def get_wifi_name(self) -> str:
+        address = urlsplit(self.drop.state["lan_url"]).hostname or ""
+        return connected_wifi_name(address)
+
     def set_preference(self, key: str, value) -> bool:
         if not self.drop.set_preference(key, value):
             return False
@@ -170,7 +175,7 @@ class Api:
     def open_downloads(self) -> bool:
         try:
             DOWNLOADS.mkdir(parents=True, exist_ok=True)
-            os.startfile(DOWNLOADS)
+            open_in_explorer(DOWNLOADS)
             return True
         except OSError:
             return False
@@ -180,7 +185,7 @@ class Api:
         if item is None or not item.path or not os.path.isfile(item.path):
             return False
         try:
-            subprocess.Popen(["explorer.exe", f"/select,{os.path.normpath(item.path)}"])
+            open_in_explorer(Path(item.path), select=True)
             return True
         except OSError:
             return False

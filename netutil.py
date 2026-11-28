@@ -2,7 +2,11 @@
 from __future__ import annotations
 
 import ipaddress
+import os
+from pathlib import Path
 import socket
+import subprocess
+import sys
 
 import psutil
 import qrcode
@@ -48,6 +52,40 @@ def pick_lan_ip() -> str:
     except OSError:
         return "127.0.0.1"
     return pick_best_ip([ip for ip, name in pairs if not _is_virtual(name)])
+
+
+def connected_wifi_name(address: str) -> str:
+    """Look up the SSID of the adapter serving this Drop session."""
+    if sys.platform != "win32" or not address:
+        return ""
+    try:
+        address = str(ipaddress.IPv4Address(address))
+        powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        # GetConnectedSsid reads the active connection without scanning for Wi-Fi.
+        script = """
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$info = [Windows.Networking.Connectivity.NetworkInformation,Windows,ContentType=WindowsRuntime]
+$hostAddress = $info::GetHostNames() | Where-Object { $_.CanonicalName -eq '%s' } | Select-Object -First 1
+$adapter = $hostAddress.IPInformation.NetworkAdapter
+if ($null -eq $adapter) { return }
+foreach ($profile in $info::GetConnectionProfiles()) {
+    if ($profile.IsWlanConnectionProfile -and
+        $profile.NetworkAdapter.NetworkAdapterId -eq $adapter.NetworkAdapterId -and
+        $profile.GetNetworkConnectivityLevel() -ne 'None') {
+        [Console]::Write($profile.WlanConnectionProfileDetails.GetConnectedSsid())
+        return
+    }
+}
+""" % address
+        result = subprocess.run(
+            [os.fspath(powershell), "-NoProfile", "-NonInteractive", "-Command", script],
+            cwd=powershell.parent, creationflags=subprocess.CREATE_NO_WINDOW,
+            capture_output=True, encoding="utf-8", errors="replace", check=True, timeout=4,
+        )
+        return result.stdout if result.stdout.strip() else ""
+    except (KeyError, ValueError, OSError, subprocess.SubprocessError):
+        return ""
 
 
 def qr_svg(url: str) -> str:

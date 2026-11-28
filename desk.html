@@ -41,6 +41,13 @@
   .url { width:100%; font:12px/1.4 var(--mono);
          color:var(--muted); word-break:break-all; text-align:center; user-select:text; }
   .hint { font-size:12px; color:var(--muted); text-align:center; }
+  .network-hint {
+    width:100%; padding:7px 10px; border-radius:9px;
+    background:color-mix(in srgb, var(--accent) 12%, var(--panel)); color:var(--fg);
+    font-size:12px; font-weight:600; text-align:center; user-select:text; overflow-wrap:anywhere;
+  }
+  .network-hint strong { display:block; font-size:14px; white-space:pre-wrap; }
+  .network-hint strong[hidden] { display:none; }
 
   button.act {
     padding:9px 12px; font:600 13px var(--ui); border-radius:10px; cursor:pointer;
@@ -124,11 +131,14 @@
     </div>
   </header>
   <div class="panel qrwrap">
+    <div class="network-hint" aria-live="polite">
+      <span id="hint"></span>
+      <strong id="wifi-name" hidden><bdi></bdi></strong>
+    </div>
     <div class="hint" id="mode" role="status" data-label="loading"></div>
     <div class="qr empty" id="qr" role="img" data-aria-label="qr"></div>
     <div class="url" id="url"></div>
     <button class="act" id="copy-url" data-label="copyLink" disabled></button>
-    <div class="hint" id="hint" data-label="sameNetwork"></div>
   </div>
   <button class="act" id="downloads" data-label="downloads" disabled></button>
 </aside>
@@ -153,6 +163,7 @@ const native = () => window.pywebview?.api;
 const items = new Map();
 const feed = $("feed");
 let lanUrl = "";
+let wifiName = "";
 let loaded = false;
 
 function feedback(key) {
@@ -165,7 +176,11 @@ function feedback(key) {
 
 function updateNetworkLabel() {
   $("mode").textContent = t(!loaded ? "loading" : lanUrl ? "scan" : "noNetwork");
-  $("hint").textContent = t(loaded && !lanUrl ? "networkHelp" : "sameNetwork");
+  const name = lanUrl && wifiName;
+  $("hint").textContent = t(loaded && !lanUrl ? "networkHelp" : name ? "joinWifi" : "sameNetwork");
+  const nameLabel = $("wifi-name");
+  nameLabel.firstElementChild.textContent = name;
+  nameLabel.hidden = !name;
 }
 
 async function loadNetwork() {
@@ -306,6 +321,10 @@ async function initNative() {
   } catch {
     feedback("preferenceError");
   }
+  try {
+    wifiName = await native().get_wifi_name();
+    updateNetworkLabel();
+  } catch {}
 }
 
 $("language").onchange = async () => {

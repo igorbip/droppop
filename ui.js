@@ -4,7 +4,8 @@ const messages = {
   en: {
     theme: "Theme", themeLight: "Light", themeDark: "Black",
     language: "Language", scan: "Scan with your phone’s camera",
-    sameNetwork: "Connect your phone to the same local network.",
+    sameNetwork: "Connect your phone to the same network as your PC.",
+    joinWifi: "On your phone, join this Wi-Fi network",
     noNetwork: "No local network",
     networkHelp: "Connect this PC to Wi-Fi or Ethernet, then reopen Drop.",
     loading: "Starting…", qr: "Phone connection QR code", copyLink: "Copy link",
@@ -30,7 +31,8 @@ const messages = {
   ru: {
     theme: "Тема", themeLight: "Светлая", themeDark: "Чёрная",
     language: "Язык", scan: "Наведите камеру телефона на QR",
-    sameNetwork: "Подключите телефон к той же локальной сети.",
+    sameNetwork: "Подключите телефон к той же сети, что и ПК.",
+    joinWifi: "На телефоне выберите сеть Wi-Fi",
     noNetwork: "Локальная сеть недоступна",
     networkHelp: "Подключите ПК к Wi-Fi или Ethernet и откройте Drop заново.",
     loading: "Запускается…", qr: "QR-код для подключения телефона", copyLink: "Копировать ссылку",

@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+import pytest
+
 import netutil
 from netutil import pick_best_ip, pick_lan_ip, qr_unicode
 
@@ -51,6 +53,33 @@ def test_skips_loopback():
 
 def test_empty_gives_localhost():
     assert pick_best_ip([]) == "127.0.0.1"
+
+
+@pytest.mark.parametrize("name", ["Домашняя сеть <5G> ", ""])
+def test_connected_wifi_returns_the_reported_name(monkeypatch, name):
+    monkeypatch.setattr(netutil.sys, "platform", "win32")
+    monkeypatch.setenv("SystemRoot", "C:/Windows")
+    monkeypatch.setattr(netutil.subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
+
+    def query(command, **options):
+        assert "192.168.1.42" in command[-1]
+        assert options["encoding"] == "utf-8" and options["timeout"] > 0
+        return SimpleNamespace(stdout=name)
+
+    monkeypatch.setattr(netutil.subprocess, "run", query)
+    assert netutil.connected_wifi_name("192.168.1.42") == name
+
+
+def test_wifi_lookup_failure_keeps_the_generic_hint(monkeypatch):
+    monkeypatch.setattr(netutil.sys, "platform", "win32")
+    monkeypatch.setenv("SystemRoot", "C:/Windows")
+    monkeypatch.setattr(netutil.subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
+
+    def query(command, **options):
+        raise netutil.subprocess.TimeoutExpired(command, options["timeout"])
+
+    monkeypatch.setattr(netutil.subprocess, "run", query)
+    assert netutil.connected_wifi_name("192.168.1.42") == ""
 
 
 def test_qr_unicode_renders_halfblocks():
