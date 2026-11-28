@@ -18,6 +18,7 @@ Drop opens in the phone’s browser. If Windows Firewall asks for access, allow 
 
 - Select part of a message or tap **Copy** to copy the whole message.
 - Files you receive on Windows go to **Drop** inside your Windows **Downloads** folder. Use **Downloads folder** to open it in File Explorer. On your phone, tap a file to download it or choose **Download ZIP** for a batch.
+- On Windows, use **Open** to view a photo or video, or **Show in folder** to select a file in Explorer. **Remove from list** removes the shared entry and keeps the file on disk.
 - On an iPhone, tap **Open photo**, hold the image, and choose **Save to Photos** from Safari’s menu.
 - Use **Theme** to switch between Light and Black. Use **EN / RU** to change the language.
 
@@ -34,7 +35,7 @@ Use 64-bit Python 3.13 and PowerShell on Windows.
 ~~~powershell
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\pythonw.exe gui.py
+.\.venv\Scripts\pythonw.exe launch.py
 ~~~
 
 For tests and the optional terminal interface:

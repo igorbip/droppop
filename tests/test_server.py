@@ -266,3 +266,22 @@ def test_event_stream_sends_a_frame_as_soon_as_it_opens():
             assert line == b": connected\n"
 
     asyncio.run(inner())
+
+
+def test_closing_server_ends_an_open_event_stream(tmp_path):
+    from aiohttp import ClientSession
+    from server import start_server
+
+    async def inner():
+        board = Board()
+        runner, port = await start_server(board, TOKEN, str(tmp_path), ports=range(0, 1))
+        try:
+            async with ClientSession() as session:
+                async with session.get(f"http://127.0.0.1:{port}/api/events?t={TOKEN}") as response:
+                    assert await response.content.readline() == b": connected\n"
+                    await asyncio.wait_for(runner.cleanup(), timeout=1)
+                    assert await response.content.read() == b"\n"
+        finally:
+            await runner.cleanup()
+
+    asyncio.run(inner())

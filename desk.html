@@ -32,7 +32,8 @@
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); }
 
 
-  aside { display:flex; flex-direction:column; gap:12px; min-height:0; }
+  aside { display:flex; flex-direction:column; gap:12px; min-height:0; overflow:auto; }
+  aside > * { flex-shrink:0; }
   .brand { display:flex; align-items:center; justify-content:space-between; font-weight:650; font-size:19px; }
   .qrwrap { padding:14px; display:flex; flex-direction:column; align-items:center; gap:12px; }
   .qr { width:100%; max-width:236px; aspect-ratio:1; background:#fff; border-radius:12px;
@@ -48,6 +49,9 @@
   }
   .network-hint strong { display:block; font-size:14px; white-space:pre-wrap; }
   .network-hint strong[hidden] { display:none; }
+  .connection-help { width:100%; font-size:12px; color:var(--muted); }
+  .connection-help summary { color:var(--fg); cursor:pointer; text-align:center; }
+  .connection-help p { margin-top:6px; user-select:text; }
 
   button.act {
     padding:9px 12px; font:600 13px var(--ui); border-radius:10px; cursor:pointer;
@@ -139,6 +143,11 @@
     <div class="qr empty" id="qr" role="img" data-aria-label="qr"></div>
     <div class="url" id="url"></div>
     <button class="act" id="copy-url" data-label="copyLink" disabled></button>
+    <details class="connection-help">
+      <summary data-label="phoneConnectionHelp"></summary>
+      <p data-label="routerHelp"></p>
+      <p data-label="guestNetworkHelp"></p>
+    </details>
   </div>
   <button class="act" id="downloads" data-label="downloads" disabled></button>
 </aside>
@@ -238,6 +247,14 @@ function card(item) {
   if (item.kind === "text") {
     tools.append(makeButton("copy", () => copy(item.text)));
   } else {
+    if (item.open_media) {
+      tools.append(makeButton("openMedia", async () => {
+        try {
+          if (await native()?.open_media(item.id)) return;
+        } catch {}
+        feedback("openMediaError");
+      }));
+    }
     tools.append(makeButton("showFile", async () => {
       try {
         if (await native()?.reveal_item(item.id)) return;
@@ -245,7 +262,7 @@ function card(item) {
       feedback("folderError");
     }));
   }
-  tools.append(makeButton("remove", async () => {
+  tools.append(makeButton(item.kind === "file" ? "removeFile" : "remove", async () => {
     try {
       const response = await fetch(api("/api/remove"), {
         method: "POST", headers: {"Content-Type": "application/json"},

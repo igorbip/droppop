@@ -24,6 +24,7 @@ BOARD = AppKey("board", Board)
 TOKEN = AppKey("token", str)
 DOWNLOADS = AppKey("downloads", str)
 STATE = AppKey("state", dict)
+EVENT_STREAMS = AppKey("event_streams", set)
 
 for extension, mime_type in (
     (".heic", "image/heic"), (".heif", "image/heif"), (".webp", "image/webp"),
@@ -46,6 +47,11 @@ async def asset(request: web.Request) -> web.FileResponse:
     return web.FileResponse(os.path.join(HERE, "ui.js"), headers={"Content-Type": "text/javascript"})
 
 
+async def close_event_streams(app: web.Application) -> None:
+    for stream in app[EVENT_STREAMS]:
+        stream.cancel()
+
+
 def make_app(board: Board, token: str, downloads_dir: str,
              state: dict | None = None) -> web.Application:
     app = web.Application(client_max_size=MAX_UPLOAD)
@@ -53,9 +59,11 @@ def make_app(board: Board, token: str, downloads_dir: str,
     app[TOKEN] = token
     app[DOWNLOADS] = downloads_dir
     app[STATE] = state if state is not None else {"desk": None}
+    app[EVENT_STREAMS] = set()
 
     app.router.add_get("/b/{token}", page)
     app.on_response_prepare.append(response_headers)
+    app.on_shutdown.append(close_event_streams)
     app.router.add_get("/favicon.ico", favicon)
     app.router.add_get("/assets/ui.js", asset)
     app.router.add_get("/api/items", api_items)
@@ -258,6 +266,9 @@ async def api_events(request: web.Request) -> web.StreamResponse:
         "Connection": "keep-alive",
     })
     q = board.subscribe()
+    streams = request.app[EVENT_STREAMS]
+    stream = asyncio.current_task()
+    streams.add(stream)
     try:
         await resp.prepare(request)
         await resp.write(b": connected\n\n")
@@ -271,6 +282,7 @@ async def api_events(request: web.Request) -> web.StreamResponse:
     except (ConnectionResetError, asyncio.CancelledError):
         pass
     finally:
+        streams.discard(stream)
         board.unsubscribe(q)
     return resp
 

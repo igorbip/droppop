@@ -144,7 +144,7 @@ function feedback(key) {
 }
 
 function showConnection() {
-  $("status").textContent = t(connection);
+  $("status").textContent = t(connection === "reconnecting" ? "phoneOffline" : connection);
 }
 
 function openPhoto(item, imageUrl) {

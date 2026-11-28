@@ -19,6 +19,7 @@ _PREVIEW_TYPES = {
     ".png": "image/png",
     ".webp": "image/webp",
 }
+_OTHER_MEDIA_EXTENSIONS = {".bmp", ".tif", ".tiff", ".mp4", ".m4v", ".mov", ".avi", ".mkv", ".webm", ".wmv", ".3gp"}
 
 
 def _unwrap_uri(text: str) -> str:
@@ -53,6 +54,10 @@ class Item:
             return _PREVIEW_TYPES.get(os.path.splitext(self.name)[1].lower())
         return None
 
+    def can_open_media(self) -> bool:
+        suffix = os.path.splitext(self.name)[1].lower()
+        return self.kind == "file" and (suffix in _PREVIEW_TYPES or suffix in _OTHER_MEDIA_EXTENSIONS)
+
     def to_dict(self) -> dict:
         return {
             "id": self.id,
@@ -63,6 +68,7 @@ class Item:
             "name": self.name,
             "size": self.size,
             "preview": self.preview_type() is not None,
+            "open_media": self.can_open_media(),
         }
 
 

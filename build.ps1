@@ -33,7 +33,7 @@ try {
             '--add-data', "$PSScriptRoot\LICENSE;.",
             '--add-data', "$notices;THIRD-PARTY-LICENSES",
             '--distpath', $bundle, '--workpath', (Join-Path $job 'work'), '--specpath', $job,
-            'gui.py'
+            'launch.py'
         )
         & $pythonExe -B -m PyInstaller @arguments
         if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed ($LASTEXITCODE)." }

@@ -12,6 +12,7 @@ from pathlib import Path
 import secrets
 import tempfile
 import threading
+from collections.abc import Callable
 from urllib.parse import urlsplit
 
 import pyperclip
@@ -55,6 +56,7 @@ class Drop:
         self.settings = load_settings()
         self.state = {"desk": secrets.token_hex(16), "lan_url": ""}
         self.ready = threading.Event()
+        self.stop_requested = threading.Event()
         self.loop: asyncio.AbstractEventLoop | None = None
         self.port: int | None = None
         self.error = ""
@@ -71,8 +73,8 @@ class Drop:
             self.ready.set()
 
     async def _serve(self) -> None:
-        self.loop = asyncio.get_running_loop()
         self._stop = asyncio.Event()
+        self.loop = asyncio.get_running_loop()
         ip = pick_lan_ip()
         runner, self.port = await start_server(
             self.board, self.token, os.fspath(DOWNLOADS), state=self.state, lan_host=ip,
@@ -81,7 +83,8 @@ class Drop:
             self.state["lan_url"] = f"http://{ip}:{self.port}/b/{self.token}"
         self.ready.set()
         try:
-            await self._stop.wait()
+            if not self.stop_requested.is_set():
+                await self._stop.wait()
         finally:
             await runner.cleanup()
 
@@ -112,8 +115,12 @@ class Drop:
         return True
 
     def shutdown(self) -> None:
+        self.stop_requested.set()
         if self.loop and not self.loop.is_closed():
-            self.loop.call_soon_threadsafe(self._stop.set)
+            try:
+                self.loop.call_soon_threadsafe(self._stop.set)
+            except RuntimeError:
+                pass  # The loop closed between the check and the call.
 
 
 def copy_text(text: str) -> bool:
@@ -190,6 +197,16 @@ class Api:
         except OSError:
             return False
 
+    def open_media(self, item_id: str) -> bool:
+        item = self.drop.board.get(item_id)
+        if item is None or not item.can_open_media() or not os.path.isfile(item.path):
+            return False
+        try:
+            os.startfile(item.path)
+            return True
+        except OSError:
+            return False
+
 
 def webview_available() -> bool:
     loader_path = (
@@ -223,25 +240,29 @@ def offer_webview_download(language: str) -> None:
         os.startfile("https://developer.microsoft.com/microsoft-edge/webview2/#download-section")
 
 
-def main() -> None:
+def main(startup_finished: Callable[[], None] | None = None) -> None:
     drop = Drop()
     if not webview_available():
+        if startup_finished:
+            startup_finished()
         offer_webview_download(drop.settings["language"])
         return
     worker = threading.Thread(target=drop.serve_forever, daemon=True, name="server")
     worker.start()
-    if not drop.ready.wait(15) or drop.port is None:
-        message = (
-            "Не удалось запустить Drop. Закройте другие экземпляры приложения и попробуйте снова."
-            if drop.settings["language"] == "ru" else
-            "Could not start Drop. Close any other Drop windows and try again."
-        )
-        details = html.escape(drop.error)
-        webview.create_window("Drop", html=f"<h2>{message}</h2><p>{details}</p>", width=560, height=260)
-        webview.start(gui="edgechromium")
-        return
-
     try:
+        if not drop.ready.wait(15) or drop.port is None:
+            message = (
+                "Не удалось запустить Drop. Закройте другие экземпляры приложения и попробуйте снова."
+                if drop.settings["language"] == "ru" else
+                "Could not start Drop. Close any other Drop windows and try again."
+            )
+            details = html.escape(drop.error)
+            window = webview.create_window("Drop", html=f"<h2>{message}</h2><p>{details}</p>", width=560, height=260)
+            if startup_finished:
+                window.events.shown += startup_finished
+            webview.start(gui="edgechromium")
+            return
+
         url = f"http://127.0.0.1:{drop.port}/desk/{drop.state['desk']}"
         api = Api(drop)
         window = webview.create_window(
@@ -251,6 +272,8 @@ def main() -> None:
         )
         window.events.before_show += api._window_created
         window.events.closed += drop.shutdown
+        if startup_finished:
+            window.events.shown += startup_finished
         webview.start(gui="edgechromium", icon=os.fspath(HERE / "drop.ico"))
     finally:
         drop.shutdown()

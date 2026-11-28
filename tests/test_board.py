@@ -58,6 +58,18 @@ def test_remove():
     assert not b.remove("nope")
 
 
+@pytest.mark.parametrize("name, can_open", [("Photo.JPEG", True), ("clip.MOV", True), ("clip.mov.exe", False)])
+def test_desktop_media_can_open_without_deleting_files(tmp_path, name, can_open):
+    path = tmp_path / name
+    path.write_bytes(b"file content")
+    board = Board()
+    item = board.add_file(str(path), source="phone")
+
+    assert item.to_dict()["open_media"] is can_open
+    assert board.remove(item.id)
+    assert path.read_bytes() == b"file content"
+
+
 def test_on_change_callback():
     seen = []
     b = Board()
